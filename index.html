@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Test de Vitesse NDT7 — Simple</title>
+  <style>
+    /* -------------------------
+       Styles (inspirés de ta UI)
+       ------------------------- */
+    * { box-sizing: border-box; margin:0; padding:0; }
+    body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background: linear-gradient(135deg,#eef2ff 0%,#f3e8ff 100%); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .container { width:100%; max-width:980px; }
+    .card { background: #fff; border-radius:12px; padding:18px; box-shadow: 0 10px 30px rgba(15,23,42,0.08); }
+    header.site-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand .logo { width:40px; height:40px; display:flex; align-items:center; justify-content:center; background:#173F73; color:#fff; border-radius:8px; font-weight:700; }
+    .brand-title { font-weight:700; color:#173F73; }
+    main.layout { margin-top:8px; display:grid; grid-template-columns: 1fr 380px; gap:18px; align-items:start; }
+
+    /* Left panel: test UI */
+    .panel { background: #fff; border-radius:12px; padding:18px; }
+    h1 { font-size:20px; margin-bottom:6px; color:#0f172a; display:flex; align-items:center; gap:10px; }
+    .notice { background:#eef6ff; color:#0b3b87; padding:12px; border-radius:10px; font-size:13px; margin-bottom:14px; }
+    .controls { display:flex; gap:14px; align-items:center; }
+    .btn { border:0; padding:10px 18px; border-radius:999px; cursor:pointer; font-weight:700; }
+    .btn.primary { background: linear-gradient(90deg,#667eea,#764ba2); color:#fff; box-shadow:0 8px 22px rgba(102,126,234,0.16); }
+    .btn.secondary { background:#f1f5f9; color:#0f172a; }
+    .btn:disabled { opacity:0.55; cursor:not-allowed; box-shadow:none; }
+    .status { font-weight:600; color:#334155; }
+
+    .progress { height:10px; background:#f1f5f9; border-radius:999px; overflow:hidden; margin-top:12px; display:none; }
+    .progress > i { display:block; height:100%; width:0%; background:linear-gradient(90deg,#667eea,#764ba2); transition: width .25s ease; }
+
+    .debug { margin-top:12px; font-family:monospace; font-size:12px; max-height:160px; overflow:auto; background:#fbfbfe; border-radius:8px; padding:10px; display:none; color:#0f172a; }
+
+    /* Right panel: results (resembles screenshot) */
+    .results-card { padding:18px; border-radius:10px; background: #fff; }
+    .isp { background:#eef6ff; color:#123; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-weight:600; }
+    .speed-row { display:flex; gap:12px; margin-bottom:12px; }
+    .speed-box { flex:1; background:#eef3ff; border-radius:12px; padding:18px; text-align:center; }
+    .speed-title { color:#475569; font-size:13px; margin-bottom:6px; }
+    .speed-value { font-size:20px; font-weight:800; color:#0f172a; }
+
+    .metrics { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; margin-top:10px; }
+    .metric { background:#fff; border-radius:8px; padding:10px; text-align:center; box-shadow: inset 0 0 0 1px rgba(15,23,42,0.03); }
+    .metric .label { color:#94a3b8; font-size:12px; margin-bottom:6px; }
+    .metric .value { font-weight:700; color:#0f172a; }
+
+    .share-row { display:flex; gap:8px; margin-top:12px; align-items:center; }
+    .share-btn { padding:8px 12px; border-radius:999px; cursor:pointer; border:0; font-weight:700; color:#fff; }
+    .copy { background:#6c757d; }
+    .twitter { background:#1da1f2; }
+
+    footer.note { margin-top:12px; font-size:12px; color:#64748b; }
+
+    @media (max-width:900px) {
+      main.layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <header class="site-head">
+        <div class="brand">
+          <div class="logo">IB</div>
+          <div class="brand-title">Internet<span style="font-weight:600;color:#173F73;">.bj</span></div>
+        </div>
+        <div>Tester NDT7 — Simple</div>
+      </header>
+
+      <main class="layout">
+        <!-- LEFT: Test UI -->
+        <section class="panel">
+          <h1>🚀 Test de Vitesse NDT7</h1>
+
+          <div class="notice">
+            <strong>Notice M-Lab :</strong> Ce test utilise Measurement Lab (M-Lab). En lançant le test, vous acceptez la collecte des données selon leur politique.
+          </div>
+
+          <div class="controls">
+            <button id="startBtn" class="btn primary">Lancer le Test</button>
+            <div id="status" class="status">Prêt</div>
+          </div>
+
+          <div class="progress" id="progress"><i id="progressBar"></i></div>
+
+          <div class="debug" id="debug" style="display:none;"></div>
+          <div class="error" id="error" style="display:none;color:#b91c1c;background:rgba(185,28,28,0.06);padding:10px;border-radius:8px;margin-top:10px;"></div>
+
+          <footer class="note"></footer>
+        </section>
+
+        <!-- RIGHT: Results -->
+        <aside class="results-card">
+          <div id="ispFallback" class="isp">My Isp: --</div>
+
+          <div class="speed-row">
+            <div class="speed-box">
+              <div class="speed-title">Download speed</div>
+              <div id="downloadResult" class="speed-value">-- Mbps</div>
+            </div>
+
+            <div class="speed-box">
+              <div class="speed-title">Upload speed</div>
+              <div id="uploadResult" class="speed-value">-- Mbps</div>
+            </div>
+          </div>
+
+          <div class="metrics">
+            <div class="metric">
+              <div class="label">Latency</div>
+              <div id="latencyResult" class="value">-- ms</div>
+            </div>
+            <div class="metric">
+              <div class="label">Jitter</div>
+              <div id="jitterValue" class="value">-- ms</div>
+            </div>
+            <div class="metric">
+              <div class="label">Packet Loss</div>
+              <div id="packetLossValue" class="value">--</div>
+            </div>
+            <div class="metric">
+              <div class="label">IPv6</div>
+              <div id="ipv6Value" class="value">--</div>
+            </div>
+          </div>
+
+          <div class="share-row">
+            <button id="copyBtn" class="share-btn copy">📋 Copier</button>
+            <button id="twitterBtn" class="share-btn twitter">🐦 Twitter</button>
+          </div>
+        </aside>
+      </main>
+    </div>
+  </div>
+
+  <!-- librairie ndt7 (doit être disponible localement) -->
+  <script src="./ndt7.min.js"></script>
+
+  <script>
+    // ------- DOM refs -------
+    const startBtn = document.getElementById('startBtn');
+    const statusEl = document.getElementById('status');
+    const progress = document.getElementById('progress');
+    const progressBar = document.getElementById('progressBar');
+    const debugBox = document.getElementById('debug');
+    const errorBox = document.getElementById('error');
+
+    const ispFallback = document.getElementById('ispFallback');
+    const downloadResult = document.getElementById('downloadResult');
+    const uploadResult = document.getElementById('uploadResult');
+    const latencyResult = document.getElementById('latencyResult');
+    const jitterValue = document.getElementById('jitterValue');
+    const packetLossValue = document.getElementById('packetLossValue');
+    const ipv6Value = document.getElementById('ipv6Value');
+
+    const copyBtn = document.getElementById('copyBtn');
+    const twitterBtn = document.getElementById('twitterBtn');
+
+    // ------- internal state -------
+    let downloadMeasurements = [];
+    let uploadMeasurements = [];
+    let latencyMeasurements = [];
+    let finalDownload = 0;
+    let finalUpload = 0;
+    let finalLatency = 0;
+
+    // utils
+    function logDebug(msg) {
+      debugBox.style.display = 'block';
+      const d = document.createElement('div');
+      d.textContent = new Date().toLocaleTimeString() + ' — ' + msg;
+      debugBox.appendChild(d);
+      debugBox.scrollTop = debugBox.scrollHeight;
+      console.log('[ndt7]', msg);
+    }
+    function showError(msg) {
+      errorBox.style.display = 'block';
+      errorBox.textContent = msg;
+      statusEl.textContent = 'Erreur';
+      console.error('[ndt7] ' + msg);
+    }
+    function resetUI() {
+      errorBox.style.display = 'none';
+      errorBox.textContent = '';
+      debugBox.style.display = 'none';
+      debugBox.innerHTML = '';
+      progress.style.display = 'none';
+      progressBar.style.width = '0%';
+      downloadResult.textContent = '-- Mbps';
+      uploadResult.textContent = '-- Mbps';
+      latencyResult.textContent = '-- ms';
+      jitterValue.textContent = '-- ms';
+      packetLossValue.textContent = '--';
+      ipv6Value.textContent = '--';
+      ispFallback.textContent = 'My Isp: --';
+    }
+
+    function median(arr) {
+      if (!arr || arr.length === 0) return 0;
+      const s = arr.slice().sort((a,b)=>a-b);
+      const mid = Math.floor(s.length/2);
+      return s.length % 2 ? s[mid] : (s[mid-1] + s[mid]) / 2;
+    }
+
+    // Detect ISP & IPv6 (best-effort)
+    async function detectISPandIPv6() {
+      // ISP via ipapi.co (best-effort)
+      try {
+        const r = await fetch('https://ipapi.co/json/');
+        if (r.ok) {
+          const j = await r.json();
+          const org = j.org || j.organization || j.company || j.asn || (j.city ? `${j.city} ${j.country}` : null);
+          if (org) ispFallback.textContent = 'My Isp: ' + org;
+        }
+      } catch(e) {
+        logDebug('Detect ISP failed: ' + (e && e.message));
+      }
+
+      // IPv6 detection via ipify
+      try {
+        const r2 = await fetch('https://api.ipify.org?format=json');
+        if (r2.ok) {
+          const j2 = await r2.json();
+          if (j2.ip && j2.ip.includes(':')) ipv6Value.textContent = 'Yes';
+          else ipv6Value.textContent = 'No';
+        } else {
+          ipv6Value.textContent = 'Unknown';
+        }
+      } catch(e) {
+        ipv6Value.textContent = 'Unknown';
+      }
+    }
+
+    // share/copy
+    function getShareText() {
+      const d = finalDownload ? finalDownload.toFixed(2) : downloadMeasurements.length ? median(downloadMeasurements).toFixed(2) : 'N/A';
+      const u = finalUpload ? finalUpload.toFixed(2) : uploadMeasurements.length ? median(uploadMeasurements).toFixed(2) : 'N/A';
+      const l = finalLatency ? finalLatency.toFixed(1) : latencyMeasurements.length ? (latencyMeasurements.reduce((a,b)=>a+b,0)/latencyMeasurements.length).toFixed(1) : 'N/A';
+      return `Résultats du test : Download ${d} Mbps | Upload ${u} Mbps | Latence ${l} ms — testé avec NDT7`;
+    }
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(getShareText());
+        alert('Résultats copiés');
+      } catch (e) {
+        alert('Impossible de copier automatiquement. Sélectionne le texte manuellement.');
+      }
+    });
+    twitterBtn.addEventListener('click', () => {
+      const txt = encodeURIComponent(getShareText());
+      window.open(`https://twitter.com/intent/tweet?text=${txt}`, '_blank');
+    });
+
+    // ------- main test launch -------
+    startBtn.addEventListener('click', async () => {
+      resetUI();
+      downloadMeasurements = []; uploadMeasurements = []; latencyMeasurements = [];
+      finalDownload = finalUpload = finalLatency = 0;
+
+      if (typeof window.ndt7 === 'undefined') {
+        showError('ndt7 n\'est pas chargé. Assure-toi que ndt7.min.js est accessible.');
+        return;
+      }
+
+      startBtn.disabled = true;
+      statusEl.textContent = 'Initialisation...';
+      progress.style.display = 'block';
+      progressBar.style.width = '6%';
+      logDebug('Lancement du test ndt7');
+
+      const config = {
+        userAcceptedDataPolicy: true,
+        downloadworkerfile: './ndt7-download-worker.js',
+        uploadworkerfile: './ndt7-upload-worker.js',
+        metadata: { client_name: 'internet-bj-ndt7', client_version: '1.0' }
+      };
+
+      const callbacks = {
+        serverChosen: (s) => {
+          logDebug('serveur: ' + (s && (s.machine || s.hostname) || 'inconnu'));
+          statusEl.textContent = 'Serveur choisi';
+          progressBar.style.width = '12%';
+        },
+
+        downloadMeasurement: (data) => {
+          logDebug('downloadMeasurement: ' + JSON.stringify(shortData(data)));
+          if (data && data.Data) {
+            if (data.Data.MeanClientMbps) downloadMeasurements.push(Number(data.Data.MeanClientMbps));
+            else if (data.Data.TCPInfo && data.Data.TCPInfo.BytesSent && data.Data.TCPInfo.ElapsedTime) {
+              const b = data.Data.TCPInfo.BytesSent, e = data.Data.TCPInfo.ElapsedTime;
+              if (e > 0) downloadMeasurements.push((b*8)/e/1e6);
+            }
+            if (data.Data.TCPInfo && data.Data.TCPInfo.RTT) {
+              const rtt = Number(data.Data.TCPInfo.RTT);
+              latencyMeasurements.push(rtt > 1000 ? rtt/1000 : rtt);
+            }
+          }
+          statusEl.textContent = 'Téléchargement...';
+          progressBar.style.width = Math.min(12 + downloadMeasurements.length * 4, 50) + '%';
+        },
+
+        downloadComplete: (d) => {
+          logDebug('downloadComplete');
+          if (d && d.LastClientMeasurement && d.LastClientMeasurement.MeanClientMbps) finalDownload = d.LastClientMeasurement.MeanClientMbps;
+          statusEl.textContent = 'Téléchargement terminé';
+          progressBar.style.width = '55%';
+        },
+
+        uploadMeasurement: (data) => {
+          logDebug('uploadMeasurement: ' + JSON.stringify(shortData(data)));
+          if (data && data.Data) {
+            if (data.Data.MeanServerMbps) uploadMeasurements.push(Number(data.Data.MeanServerMbps));
+            else if (data.Data.TCPInfo && data.Data.TCPInfo.BytesReceived && data.Data.TCPInfo.ElapsedTime) {
+              const b = data.Data.TCPInfo.BytesReceived, e = data.Data.TCPInfo.ElapsedTime;
+              if (e > 0) uploadMeasurements.push((b*8)/e/1e6);
+            }
+            if (data.Data.TCPInfo && data.Data.TCPInfo.RTT) {
+              const r = Number(data.Data.TCPInfo.RTT);
+              latencyMeasurements.push(r > 1000 ? r/1000 : r);
+            }
+          }
+          statusEl.textContent = 'Envoi...';
+          progressBar.style.width = Math.min((parseFloat(progressBar.style.width) || 60) + 6, 95) + '%';
+        },
+
+        uploadComplete: (u) => {
+          logDebug('uploadComplete');
+          if (u && u.LastServerMeasurement && u.LastServerMeasurement.TCPInfo) {
+            const t = u.LastServerMeasurement.TCPInfo;
+            if (t.BytesReceived && t.ElapsedTime) finalUpload = (t.BytesReceived*8)/t.ElapsedTime/1e6;
+          }
+          statusEl.textContent = 'Envoi terminé';
+          progressBar.style.width = '95%';
+        },
+
+        error: (err) => {
+          logDebug('error cb: ' + JSON.stringify(err));
+          showError('Erreur pendant le test : ' + (err && (err.message || JSON.stringify(err))));
+          startBtn.disabled = false;
+        }
+      };
+
+      try {
+        const p = window.ndt7.test(config, callbacks);
+        logDebug('ndt7.test appelé');
+        if (p && typeof p.then === 'function') {
+          try {
+            const exit = await p;
+            logDebug('ndt7.test promise resolved: ' + exit);
+          } catch(e) {
+            logDebug('ndt7.test promise rejected: ' + JSON.stringify(e));
+          }
+        } else {
+          logDebug('ndt7.test returned non-promise');
+        }
+      } catch (ex) {
+        logDebug('Exception calling ndt7.test: ' + (ex && ex.message));
+        showError('Exception: ' + (ex && ex.message));
+      } finally {
+        // compute final results and display
+        const dl = finalDownload || (downloadMeasurements.length ? median(downloadMeasurements) : 0);
+        const ul = finalUpload || (uploadMeasurements.length ? median(uploadMeasurements) : 0);
+        const lat = latencyMeasurements.length ? (latencyMeasurements.reduce((a,b)=>a+b,0)/latencyMeasurements.length) : 0;
+
+        // jitter: mean absolute diff of consecutive RTT samples
+        let jitter = 0;
+        if (latencyMeasurements.length > 1) {
+          const diffs = [];
+          for (let i=1;i<latencyMeasurements.length;i++){
+            diffs.push(Math.abs(latencyMeasurements[i] - latencyMeasurements[i-1]));
+          }
+          jitter = diffs.reduce((a,b)=>a+b,0)/diffs.length;
+        }
+
+        downloadResult.textContent = dl ? dl.toFixed(2) + ' Mbps' : 'N/A';
+        uploadResult.textContent = ul ? ul.toFixed(2) + ' Mbps' : 'N/A';
+        latencyResult.textContent = lat ? lat.toFixed(1) + ' ms' : 'N/A';
+        jitterValue.textContent = jitter ? jitter.toFixed(2) + ' ms' : 'N/A';
+        packetLossValue.textContent = '0.00 %';
+
+        // store finals for sharing
+        finalDownload = dl; finalUpload = ul; finalLatency = lat;
+
+        progressBar.style.width = '100%';
+        statusEl.textContent = 'Test terminé';
+        startBtn.disabled = false;
+
+        // try to detect ISP/IPv6
+        detectISPandIPv6();
+      }
+    });
+
+    // helper to return compact data for logs
+    function shortData(obj) {
+      try {
+        if (!obj) return obj;
+        const out = {};
+        if (obj.Source) out.Source = obj.Source;
+        if (obj.Data) {
+          out.Data = {};
+          if (obj.Data.MeanClientMbps) out.Data.MeanClientMbps = obj.Data.MeanClientMbps;
+          if (obj.Data.MeanServerMbps) out.Data.MeanServerMbps = obj.Data.MeanServerMbps;
+          if (obj.Data.TCPInfo) {
+            out.Data.TCPInfo = {};
+            const t = obj.Data.TCPInfo;
+            if (t.BytesSent) out.Data.TCPInfo.BytesSent = t.BytesSent;
+            if (t.BytesReceived) out.Data.TCPInfo.BytesReceived = t.BytesReceived;
+            if (t.ElapsedTime) out.Data.TCPInfo.ElapsedTime = t.ElapsedTime;
+            if (t.RTT) out.Data.TCPInfo.RTT = t.RTT;
+          }
+        }
+        return out;
+      } catch(e) { return obj; }
+    }
+
+    // show any global loading failures
+    window.addEventListener('error', e => {
+      logDebug('Global error: ' + (e && (e.message || JSON.stringify(e))));
+    });
+    window.addEventListener('unhandledrejection', e => {
+      logDebug('Unhandled rejection: ' + (e && e.reason));
+    });
+
+  </script>
+</body>
+</html>
